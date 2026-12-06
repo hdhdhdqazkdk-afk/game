@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AR Companion</title>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--pink:#f06b98;--soft:#fde6ee;--ink:#fff;--glass:rgba(253,230,238,.88);--txt:#b2406a;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--soft:#3a2230;--glass:rgba(58,34,48,.88);--txt:#ffc2d8}}
+:root[data-theme="dark"]{--soft:#3a2230;--glass:rgba(58,34,48,.88);--txt:#ffc2d8}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--soft);font-family:"Mitr",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage{position:absolute;inset:0;background:linear-gradient(#cdb8c4,#8f7c88 55%,#6e5f69)}
+#cam,#gl{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ui{position:absolute;z-index:5}
+#tabs{top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);display:flex;background:var(--glass);border-radius:99px;padding:3px}
+#tabs button{border:0;background:none;color:var(--txt);font:inherit;font-size:14px;padding:7px 16px;border-radius:99px}
+#tabs button.on{background:var(--pink);color:var(--ink)}
+.side{right:12px;top:calc(env(safe-area-inset-top,0px) + 62px);display:flex;flex-direction:column;gap:10px}
+.rb,.bb{border:0;border-radius:50%;background:var(--glass);color:var(--txt);font-size:18px;display:grid;place-items:center}
+.rb{width:42px;height:42px}
+#bar{left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);display:flex;justify-content:center;align-items:center;gap:16px}
+.bb{width:46px;height:46px}
+.bb.big{width:68px;height:68px;font-size:28px;background:var(--pink);color:var(--ink)}
+.bb.rec{animation:p 1s infinite}
+@keyframes p{50%{box-shadow:0 0 0 12px rgba(240,107,152,.3)}}
+#joy{left:22px;bottom:calc(env(safe-area-inset-bottom,0px) + 100px);width:104px;height:104px;border-radius:50%;border:2px solid rgba(255,255,255,.75);background:rgba(255,255,255,.12)}
+#knob{position:absolute;left:34px;top:34px;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.85)}
+#size{left:20px;right:20px;bottom:calc(env(safe-area-inset-bottom,0px) + 82px);background:var(--glass);border-radius:16px;padding:10px 14px;color:var(--txt);font-size:13px;display:none}
+#size input{width:100%;accent-color:var(--pink)}
+#bubble,#toast{left:50%;transform:translateX(-50%);background:var(--glass);color:var(--txt);border-radius:16px;padding:9px 14px;font-size:14px;max-width:80%;text-align:center;display:none}
+#bubble{top:calc(env(safe-area-inset-top,0px) + 62px)}
+#toast{top:50%;max-width:84%}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:9;transition:opacity .35s}
+#shot{right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 168px);width:72px;border:3px solid #fff;border-radius:8px;display:none}
+#scan{left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 70px);background:var(--glass);color:var(--txt);border-radius:16px;padding:10px 16px;font-size:15px;max-width:84%;text-align:center;display:none}
+</style>
+</head>
+<body>
+<div id="stage">
+<video id="cam" playsinline muted autoplay></video>
+<canvas id="gl"></canvas>
+</div>
+<div id="flash"></div>
+<div class="ui" id="tabs"><button id="tg">Gyroscope</button><button id="tj" class="on">Joystick</button></div>
+<div class="ui side">
+<button class="rb" id="bCam" aria-label="เปิดกล้อง">📹</button>
+<button class="rb" id="bImg" aria-label="โหลดรูปตัวละคร">🖼</button><input type="file" accept="image/*" id="fImg" hidden>
+<button class="rb" id="bAR" aria-label="เริ่ม AR">AR</button>
+<button class="rb" id="bSize" aria-label="ปรับขนาด">✥</button>
+<button class="rb" id="bHide" aria-label="ซ่อนปุ่ม">◉</button>
+</div>
+<div class="ui" id="bubble"></div>
+<div class="ui" id="toast"></div>
+<div class="ui" id="scan"></div>
+<div class="ui" id="joy"><div id="knob"></div></div>
+<div class="ui" id="size">ขนาดตัวละคร: <b id="cm">156</b> cm<input id="rng" type="range" min="15" max="156" value="120"></div>
+<img class="ui" id="shot" alt="ภาพที่ถ่าย">
+<div class="ui" id="bar">
+<button class="bb" id="bPose" aria-label="เปลี่ยนท่า">🧍</button>
+<button class="bb" id="bPhoto" aria-label="ถ่ายรูป">📷</button>
+<button class="bb big" id="bMic" aria-label="พูดคุย">🎤</button>
+<button class="bb" id="bEmote" aria-label="โบกมือ">😊</button>
+<button class="bb" id="bReset" aria-label="รีเซ็ตตำแหน่ง">⌖</button>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const stage=$('stage'),canvas=$('gl');
+const R=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,preserveDrawingBuffer:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));
+const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(50,1,.05,50);
+C.position.set(0,1.1,3.2);
+S.add(new THREE.HemisphereLight(0xffffff,0x887788,1.0));
+const sun=new THREE.DirectionalLight(0xffffff,.9);sun.position.set(2,4,3);S.add(sun);
+
+// ---- character (placeholder, low-poly) ----
+const M=(c,r=.7)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const mSkin=M(0xffe0d0),mHair=M(0xd9d2c4),mJacket=M(0x2f5a3a),mTop=M(0xd6532f),mShort=M(0x5a4636),mSock=M(0x2b2326),mBoot=M(0x8a5a30),mDark=M(0x222222);
+const add=(p,g,m,x=0,y=0,z=0)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o};
+const hero=new THREE.Group();S.add(hero);
+const body=new THREE.Group();hero.add(body);          // moves with hipY
+const torso=new THREE.Group();body.add(torso);
+add(torso,new THREE.CylinderGeometry(.13,.15,.5,14),mTop,0,.27,0);
+add(torso,new THREE.CylinderGeometry(.155,.165,.34,14),mJacket,0,.2,-.005);
+add(torso,new THREE.CylinderGeometry(.17,.19,.17,14),mShort,0,-.02,0);
+const head=new THREE.Group();head.position.set(0,.64,0);torso.add(head);
+add(head,new THREE.SphereGeometry(.14,20,16),mSkin);
+add(head,new THREE.SphereGeometry(.155,20,16),mHair,0,.015,-.03).scale.set(1,1.05,1);
+[-1,1].forEach(s=>{
+ add(head,new THREE.ConeGeometry(.055,.15,4),mHair,.09*s,.18,0).rotation.z=-.3*s;
+ add(head,new THREE.SphereGeometry(.018,8,8),mDark,.05*s,0,.13);
+ add(head,new THREE.TorusGeometry(.04,.012,6,14),M(0x8a5a30),.055*s,.1,.12);
+});
+const arms=[-1,1].map(s=>{const a=new THREE.Group();a.position.set(.2*s,.46,0);torso.add(a);
+ add(a,new THREE.CylinderGeometry(.04,.045,.4,10),mJacket,0,-.2,0);add(a,new THREE.SphereGeometry(.04,8,8),mDark,0,-.42,0);return a});
+const legs=[-1,1].map(s=>{const h=new THREE.Group();h.position.set(.07*s,0,0);body.add(h);
+ add(h,new THREE.CylinderGeometry(.065,.055,.4,10),mSock,0,-.2,0);
+ const k=new THREE.Group();k.position.y=-.4;h.add(k);
+ add(k,new THREE.CylinderGeometry(.055,.05,.36,10),mSock,0,-.18,0);
+ add(k,new THREE.BoxGeometry(.1,.07,.17),mBoot,0,-.38,.03);return{h,k}});
+const tail=new THREE.Group();tail.position.set(0,-.02,-.17);body.add(tail);
+const tseg=[];for(let i=0;i<4;i++){const g=new THREE.Group();g.position.y=i?.1:0;(i?tseg[i-1]:tail).add(g);
+ add(g,new THREE.SphereGeometry(.05+i*.012,8,8),mHair,0,.05,0);tseg.push(g)}
+const sh=new THREE.Mesh(new THREE.CircleGeometry(.35,24),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.25}));
+sh.rotation.x=-Math.PI/2;sh.position.y=.005;hero.add(sh);
+
+// ---- state ----
+let pose='stand',P={hip:.8,th:0,sh:0},poses={stand:{hip:.8,th:0,sh:0,ic:'🧍'},sit:{hip:.42,th:-1.5,sh:1.5,ic:'🪑'},kneel:{hip:.42,th:0,sh:1.55,ic:'🧎'}};
+let mv={x:0,y:0},face=0,walk=0,wave=0,yaw=0,pitch=0,mode='joy',gy0=null,speak=0,hide=false;
+hero.position.set(0,0,0);
+function setScale(cm){const s=cm/156;hero.scale.setScalar(s);$('cm').textContent=cm}
+$('rng').oninput=e=>setScale(+e.target.value);setScale(120);
+
+function tick(t,frame){
+ const T=t/1000;
+ if(frame)hitTest(frame);
+ // move relative to camera yaw
+ const m=Math.hypot(mv.x,mv.y),sp=.9*hero.scale.x+.25;
+ if(m>.08&&pose==='stand'){
+  const a=Math.atan2(mv.x,-mv.y)+yaw*0;            // screen-up = away from camera
+  const dx=Math.sin(a),dz=-Math.cos(a)*-1;
+  C.getWorldDirection(Vd);let fx=Vd.x,fz=Vd.z;const fl=Math.hypot(fx,fz)||1;fx/=fl;fz/=fl;
+  const wx=-mv.y*fx-mv.x*fz,wz=-mv.y*fz+mv.x*fx;hero.position.x+=wx*sp*.016;hero.position.z+=wz*sp*.016;
+  if(!R.xr.isPresenting){hero.position.x=THREE.MathUtils.clamp(hero.position.x,-3,3);hero.position.z=THREE.MathUtils.clamp(hero.position.z,-3.5,1.6)}
+  let target=Math.atan2(wx,wz);let d=target-face;d=Math.atan2(Math.sin(d),Math.cos(d));face+=d*.15;walk+=.2*Math.min(1,m*1.5);
+ }else walk*=.9;
+ hero.rotation.y=face;if(spr){C.getWorldPosition(Vc);spr.rotation.y=Math.atan2(Vc.x-hero.position.x,Vc.z-hero.position.z)-face}
+ const q=poses[pose];P.hip+=(q.hip-P.hip)*.12;P.th+=(q.th-P.th)*.12;P.sh+=(q.sh-P.sh)*.12;
+ body.position.y=P.hip;
+ const sw=Math.sin(walk)*.6*(pose==='stand'?1:0);
+ legs.forEach((l,i)=>{l.h.rotation.x=P.th+sw*(i?1:-1);l.k.rotation.x=P.sh+(pose==='stand'?Math.max(0,Math.sin(walk+(i?Math.PI:0)))*.6:0)});
+ arms[0].rotation.x=-sw*.7;arms[1].rotation.x=sw*.7;
+ arms[0].rotation.z=-.08;arms[1].rotation.z=.08;
+ if(wave>0){wave-=.016;arms[1].rotation.z=2.5;arms[1].rotation.x=0;arms[1].rotation.z+=Math.sin(T*14)*.35}
+ if(pose!=='stand'){arms[0].rotation.x=-.5;arms[1].rotation.x=wave>0?0:-.5}
+ head.rotation.y=Math.sin(T*.7)*.12;head.position.y=.64+Math.sin(T*2)*.004+(speak>0?Math.abs(Math.sin(T*18))*.01:0);
+ tseg.forEach((g,i)=>{g.rotation.z=Math.sin(T*2.2+i*.7)*.25+(m>.08?.2:0);g.rotation.x=.25});
+ tail.rotation.x=-1.0;
+ // camera: gyro or default
+ if(!R.xr.isPresenting){if(mode==='gyro'&&gOn){C.quaternion.copy(gq);C.fov=65}else{C.fov=50;C.rotation.set(pitch,yaw,0,'YXZ')}C.updateProjectionMatrix()}
+ R.render(S,C);
+}
+function fit(){const w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix()}
+addEventListener('resize',fit);fit();R.xr.enabled=true;R.setAnimationLoop(tick);
+
+// ---- image standee (stays on this phone, never uploaded) ----
+let spr=null;const Vc=new THREE.Vector3();
+function setSprite(cv){const t=new THREE.CanvasTexture(cv);t.anisotropy=4;
+ if(spr){hero.remove(spr);spr.geometry.dispose();spr.material.map.dispose();spr.material.dispose()}
+ const H=1.56,W=H*cv.width/cv.height;
+ spr=new THREE.Mesh(new THREE.PlaneGeometry(W,H),new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.03,side:THREE.DoubleSide}));
+ spr.position.y=H/2;hero.add(spr);body.visible=false;toast('ใส่รูปแล้ว ตัวละครจะหันหน้าหาคุณตลอด')}
+$('bImg').onclick=()=>$('fImg').click();
+$('fImg').onchange=e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f),im=new Image();
+ im.onload=()=>{const w=im.naturalWidth,h=im.naturalHeight,s=Math.min(1,1600/Math.max(w,h)),c=document.createElement('canvas');
+  c.width=Math.round(w*s);c.height=Math.round(h*s);const x=c.getContext('2d');x.drawImage(im,0,0,c.width,c.height);
+  const d=x.getImageData(0,0,c.width,c.height).data;let x0=c.width,y0=c.height,x1=0,y1=0;
+  for(let j=0;j<c.height;j++)for(let i=0;i<c.width;i++)if(d[(j*c.width+i)*4+3]>20){if(i<x0)x0=i;if(i>x1)x1=i;if(j<y0)y0=j;if(j>y1)y1=j}
+  if(x1<=x0||y1<=y0){x0=0;y0=0;x1=c.width-1;y1=c.height-1}
+  const cw=x1-x0+1,ch=y1-y0+1,c2=document.createElement('canvas');c2.width=cw;c2.height=ch;
+  c2.getContext('2d').drawImage(c,x0,y0,cw,ch,0,0,cw,ch);setSprite(c2);URL.revokeObjectURL(u)};
+ im.onerror=()=>toast('อ่านรูปไม่ได้');im.src=u;e.target.value=''};
+
+// ---- WebXR AR (Android Chrome) ----
+const Vd=new THREE.Vector3();
+const ret=new THREE.Mesh(new THREE.RingGeometry(.12,.16,32).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xf06b98}));
+ret.matrixAutoUpdate=false;ret.visible=false;S.add(ret);
+let xs=null,hitSrc=null,placed=false;
+function hitTest(f){if(!hitSrc||placed)return;const r=f.getHitTestResults(hitSrc);
+ if(r.length){const p=r[0].getPose(R.xr.getReferenceSpace());if(p){ret.matrix.fromArray(p.transform.matrix);ret.visible=true;showScan('พบพื้นแล้ว แตะวงแหวนเพื่อวางตัวละคร')}}else{ret.visible=false;showScan('ขยับมือถือช้าๆ ส่องไปที่พื้น เพื่อสแกนพื้น')}}
+function arLook(on){$('cam').style.display=on?'none':'';canvas.style.display=on?'none':'';
+ stage.style.background=on?'transparent':'';document.body.style.background=on?'transparent':'';document.documentElement.style.background=on?'transparent':''}
+async function startAR(){
+ if(!navigator.xr){toast('เครื่องนี้ไม่รองรับ AR บนเว็บ (iPhone ใช้ไม่ได้) ใช้โหมดกล้องธรรมดาแทน');return}
+ try{
+  const ok=await navigator.xr.isSessionSupported('immersive-ar').catch(()=>false);if(!ok){toast('เบราว์เซอร์นี้ไม่รองรับ AR ต้องใช้ Chrome ล่าสุด และติดตั้ง Google Play Services for AR');return}
+  xs=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay'],domOverlay:{root:document.body}});
+  R.xr.setReferenceSpaceType('local');await R.xr.setSession(xs);arLook(true);placed=false;hero.visible=false;showScan('ขยับมือถือช้าๆ ส่องไปที่พื้น เพื่อสแกนพื้น');
+  xs.addEventListener('select',()=>{if(ret.visible&&!placed){hero.position.setFromMatrixPosition(ret.matrix);hero.visible=true;placed=true;ret.visible=false;showScan('');toast('วางแล้ว ใช้จอยสติ๊กให้เดินได้เลย')}});
+  xs.addEventListener('end',()=>{xs=null;hitSrc=null;ret.visible=false;showScan('');arLook(false);hero.visible=true;hero.position.set(0,0,0);C.position.set(0,1.1,3.2);C.rotation.set(0,0,0);$('bAR').textContent='AR';fit()});
+  const vs=await xs.requestReferenceSpace('viewer');hitSrc=await xs.requestHitTestSource({space:vs});
+  $('bAR').textContent='ออก';toast('ส่องไปที่พื้น แล้วแตะวงแหวนเพื่อวางตัวละคร')
+ }catch(e){xs=null;showScan('');toast('['+(e&&e.name)+'] '+(e&&e.message?e.message.slice(0,60):'')+' - '+'เริ่ม AR ไม่ได้ ลองเปิดใน Chrome บน Android และเปิดสิทธิ์กล้อง')}}
+let sc='';function showScan(t){if(t===sc)return;sc=t;const e=$('scan');e.textContent=t;e.style.display=t?'block':'none'}
+$('bAR').onclick=()=>xs?xs.end():startAR();
+addEventListener('beforexrselect',e=>{if(e.target.closest&&e.target.closest('button,#joy,#size,input'))e.preventDefault()});
+
+// ---- camera passthrough ----
+function openCam(){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('เบราว์เซอร์นี้เปิดกล้องจากหน้านี้ไม่ได้ ลองเปิดลิงก์ใน Chrome หรือ Safari โดยตรง');return}
+ navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})
+  .then(s=>{const v=$('cam');v.srcObject=s;v.play().catch(()=>{});toast('เปิดกล้องแล้ว')})
+  .catch(e=>toast(e&&e.name==='NotAllowedError'?'กล้องถูกบล็อก: หน้านี้อาจไม่ได้รับสิทธิ์ ลองเปิดลิงก์ใน Chrome หรือ Safari โดยตรง แล้วกดอนุญาต':'เปิดกล้องไม่ได้ ('+(e&&e.name)+')'))}
+$('bCam').onclick=openCam;openCam();
+
+// ---- joystick ----
+const joy=$('joy'),knob=$('knob');let jid=null;
+function jm(e){const r=joy.getBoundingClientRect(),cx=r.left+52,cy=r.top+52;let dx=(e.clientX-cx)/36,dy=(e.clientY-cy)/36;const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}
+ mv.x=dx;mv.y=dy;knob.style.transform=`translate(${dx*30}px,${dy*30}px)`}
+joy.addEventListener('pointerdown',e=>{jid=e.pointerId;joy.setPointerCapture(jid);jm(e)});
+joy.addEventListener('pointermove',e=>{if(e.pointerId===jid)jm(e)});
+['pointerup','pointercancel'].forEach(n=>joy.addEventListener(n,()=>{jid=null;mv.x=mv.y=0;knob.style.transform=''}));
+
+// ---- tabs / gyro ----
+const gq=new THREE.Quaternion(),ge=new THREE.Euler(),gq1=new THREE.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5)),gq0=new THREE.Quaternion(),gz=new THREE.Vector3(0,0,1);let gOn=false;
+function onOri(e){if(e.alpha==null)return;if(gy0==null)gy0=e.alpha;
+ const D=Math.PI/180,o=(screen.orientation?screen.orientation.angle:(window.orientation||0))*D;
+ ge.set(e.beta*D,(e.alpha-gy0)*D,-e.gamma*D,'YXZ');gq.setFromEuler(ge);gq.multiply(gq1);gq.multiply(gq0.setFromAxisAngle(gz,-o));gOn=true}
+$('tg').onclick=async()=>{
+ $('tg').classList.add('on');$('tj').classList.remove('on');mode='gyro';gy0=null;
+ try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted')throw 0}
+  addEventListener('deviceorientation',onOri);toast('เอียงมือถือเพื่อมองรอบๆ')}catch(e){toast('เครื่องนี้ไม่รองรับเซนเซอร์เอียง')}};
+$('tj').onclick=()=>{$('tj').classList.add('on');$('tg').classList.remove('on');mode='joy';removeEventListener('deviceorientation',onOri);yaw=pitch=0;gOn=false};
+
+// ---- buttons ----
+$('bPose').onclick=()=>{pose=pose==='stand'?'sit':pose==='sit'?'kneel':'stand';$('bPose').textContent=poses[pose].ic};
+$('bEmote').onclick=()=>{wave=2.2};
+$('bReset').onclick=()=>{hero.position.set(0,0,0);face=0;yaw=pitch=0;gy0=null;if(xs){placed=false;hero.visible=false;toast('แตะวงแหวนที่พื้นเพื่อวางใหม่')}};
+$('bSize').onclick=()=>{const s=$('size');s.style.display=s.style.display==='block'?'none':'block'};
+$('bHide').onclick=()=>{hide=!hide;['bar','joy','size','tabs'].forEach(i=>$(i).style.visibility=hide?'hidden':'visible')};
+$('bHide').style.visibility='visible';
+$('bPhoto').onclick=()=>{const f=$('flash');f.style.opacity=.9;setTimeout(()=>f.style.opacity=0,120);
+ try{const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;const x=c.getContext('2d'),v=$('cam');
+  if(v.videoWidth){const s=Math.max(c.width/v.videoWidth,c.height/v.videoHeight),w=v.videoWidth*s,h=v.videoHeight*s;x.drawImage(v,(c.width-w)/2,(c.height-h)/2,w,h)}
+  else{x.fillStyle='#8f7c88';x.fillRect(0,0,c.width,c.height)}
+  x.drawImage(canvas,0,0);const i=$('shot');i.src=c.toDataURL('image/jpeg',.85);i.style.display='block';toast('ถ่ายแล้ว กดค้างที่ภาพเพื่อบันทึก')}catch(e){}};
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2200)}
+function say(t){const b=$('bubble');b.textContent=t;b.style.display='block';speak=2;clearTimeout(say.t);say.t=setTimeout(()=>{b.style.display='none';speak=0},4200)}
+
+// ---- voice (browser speech recognition, canned replies) ----
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
+$('bMic').onclick=()=>{
+ if(!SR){say('เบราว์เซอร์นี้ยังไม่รองรับการฟังเสียง ลองใช้ Chrome หรือ Safari');return}
+ if(rec){rec.stop();return}
+ rec=new SR();rec.lang='th-TH';$('bMic').classList.add('rec');
+ rec.onresult=e=>{const t=e.results[0][0].transcript;reply(t)};
+ rec.onerror=()=>say('ฟังไม่ชัด ลองพูดอีกครั้งนะ');
+ rec.onend=()=>{rec=null;$('bMic').classList.remove('rec')};
+ rec.start()};
+function reply(t){
+ if(/นั่ง/.test(t)){pose='sit';$('bPose').textContent='🪑';say('ได้เลย นั่งแล้วนะ')}
+ else if(/คุกเข่า/.test(t)){pose='kneel';$('bPose').textContent='🧎';say('คุกเข่าแล้ว')}
+ else if(/ยืน/.test(t)){pose='stand';$('bPose').textContent='🧍';say('ยืนแล้ว')}
+ else if(/สวัสดี|หวัดดี|โบก/.test(t)){wave=2.2;say('สวัสดี ดีใจที่ได้เจอนะ')}
+ else say('ได้ยินว่า "'+t+'" ตอนนี้ฉันตอบได้แค่ สวัสดี นั่ง ยืน คุกเข่า')}
+</script>
+</body>
+</html>
