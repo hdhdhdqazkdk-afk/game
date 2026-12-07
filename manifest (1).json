@@ -1,0 +1,36 @@
+{
+ "name": "AR Companion",
+ "short_name": "AR Companion",
+ "description": "ตัวละคร 3D คู่หู AR เดิน คลาน แสดงสีหน้า และตอบสนองเมื่อแตะ",
+ "start_url": "./",
+ "scope": "./",
+ "id": "./",
+ "display": "fullscreen",
+ "orientation": "portrait",
+ "background_color": "#fde6ee",
+ "theme_color": "#f06b98",
+ "lang": "th",
+ "categories": [
+  "entertainment"
+ ],
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
